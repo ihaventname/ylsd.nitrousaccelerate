@@ -1,15 +1,26 @@
-﻿using System;
+using BepInEx;
+using BepInEx.Logging;
+using System;
+using UnityEngine;
 
 namespace NitrousAccelerate
 {
+    #region 拉屎功能：惊喜类型新增“屎”
     enum Surprise
     {
-        石头,蓝果,珍珠,黏菌,手雷,随机,随机无手雷
+        石头,蓝果,珍珠,黏菌,手雷, 屎,随机, 随机无手雷
     }
+    #endregion
+
     internal class SpawnSurprise
     {
+        #region 拉屎功能：随机池加入屎（两个池都含屎，无手雷池不含手雷）
         private static Surprise[] SurpriseRandomPool =
-            { Surprise.石头,Surprise.蓝果,Surprise.珍珠,Surprise.黏菌,Surprise.手雷 };
+            { Surprise.石头,Surprise.蓝果,Surprise.珍珠,Surprise.黏菌,Surprise.手雷,Surprise.屎 };
+
+        private static Surprise[] SurpriseRandomPoolNoGrenade =
+            { Surprise.石头,Surprise.蓝果,Surprise.珍珠,Surprise.黏菌,Surprise.屎 };
+        #endregion
 
         public static AbstractPhysicalObject CreateSurpriseObject(Surprise config, World world, WorldCoordinate pos, EntityID id)
         {
@@ -20,8 +31,16 @@ namespace NitrousAccelerate
             }
             else if (config == Surprise.随机无手雷)
             {
-                config = SurpriseRandomPool[UnityEngine.Random.Range(0, 4)]; // 0-3 不含手雷
+                config = SurpriseRandomPoolNoGrenade[UnityEngine.Random.Range(0, SurpriseRandomPoolNoGrenade.Length)];
             }
+
+            #region 拉屎功能：屎走自己的构造
+            if (config == Surprise.屎)
+            {
+                Plugin.ManualLogSource.LogInfo("触发拉屎");
+                return new AbstractPoop(world, pos, id);
+            }
+            #endregion
 
             switch (config)
             {

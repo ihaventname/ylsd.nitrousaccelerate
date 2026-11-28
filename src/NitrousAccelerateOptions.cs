@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using Menu.Remix.MixedUI;
 using System;
 using System.Collections.Generic;
@@ -29,6 +29,10 @@ namespace NitrousAccelerate
         public readonly Configurable<Effect> effect;
         public readonly Configurable<bool> isRainbow;
 
+        #region 拉屎功能：吃屎眩晕时长配置
+        public readonly Configurable<int> poopStun;
+        #endregion
+
         public NitrousAccelerateOptions(BaseUnityPlugin plugin)
         {
             Instence = this;
@@ -43,6 +47,11 @@ namespace NitrousAccelerate
 
             effect = config.Bind("effect", defaultValue: Effect.方形粒子);
             isRainbow = config.Bind("isRainbow", defaultValue:false);
+
+            #region 拉屎功能：吃屎眩晕时长配置
+            // 单位是帧，40 帧 = 1 秒，默认 120 帧 = 3 秒
+            poopStun = config.Bind("PoopStun", defaultValue: 120, new ConfigAcceptableRange<int>(0, 400));
+            #endregion
         }
 
         public override void Initialize()
@@ -50,54 +59,64 @@ namespace NitrousAccelerate
             base.Initialize();
 
             OpTab mainTab = new OpTab(this, "基本");
-            OpTab effectTap = new OpTab(this,"特效");
+            OpTab effectTap = new OpTab(this, "特效");
             Tabs = new OpTab[] { mainTab ,effectTap };
 
             // 雨世界的 UI 坐标系：左下角是 (0,0)，右上角大概是 (600, 600)
+            // 每行：标签在上（中文(English)），控件在下。
+            // 枚举下拉框是向下展开的（约 5 候选 + 输入框 ≈ 150 单位高），
+            // 所以右列只放两个下拉框，并且都留出下方的空带；
+            // 眩晕时长和消耗饱食度挪到左列，夹在音效音量与喷气颜色之间。
             UIelement[] uiElements = new UIelement[]
             {
                 // 标题
-                new OpLabel(new Vector2(10f, 570f), new Vector2(400f, 30f), "氮气加速设置", bigText: true),
+                new OpLabel(new Vector2(10f, 570f), new Vector2(560f, 30f), "氮气加速设置(Nitrous Accelerate)", bigText: true),
 
-                // 1. 喷气力度
-                new OpSlider(accelerateForce, new Vector2(10f, 510f), 220),
-                new OpLabel(240f, 511f, "喷气力度"),
+                // 左列 1：喷气力度
+                new OpLabel(10f, 525f, "喷气力度(Boost Force)"),
+                new OpSlider(accelerateForce, new Vector2(10f, 488f), 300),
 
-                // 2. 拉石头概率
-                new OpFloatSlider(rockChance, new Vector2(10f, 470f), 220, 2),
-                new OpLabel(240f, 471f, "\"惊喜\"概率"),
+                // 右列 1：惊喜种类（下方整条空带给展开的下拉框）
+                new OpLabel(340f, 525f, "惊喜种类(Surprise Type)"),
+                new OpResourceSelector(surpriseClass, new Vector2(340f, 488f), 200),
 
-                new OpResourceSelector(surpriseClass,new Vector2(340f,465f),180),
-                new OpLabel(340f, 490f, "\"惊喜\"种类"),
+                // 左列 2：惊喜概率
+                new OpLabel(10f, 445f, "惊喜概率(Surprise Chance)"),
+                new OpFloatSlider(rockChance, new Vector2(10f, 408f), 300, 2),
 
-                // 3. 喷气颜色 
-                new OpLabel(10f, 440f, "喷气颜色"),
-                new OpColorPicker(accelerateColor, new Vector2(10f, 280f)),
+                // 左列 3：音效音量
+                new OpLabel(10f, 365f, "音效音量(Volume)"),
+                new OpFloatSlider(volume, new Vector2(10f, 328f), 300, 2),
 
-                // 5. 是否消耗饱食度 
-                new OpCheckBox(isConsumeFood, 10f, 230f),
-                new OpLabel(45f, 231f, "喷气消耗饱食度"),
+                #region 拉屎功能：吃屎眩晕时长（从特效页移过来，夹在音量与颜色之间）
+                new OpLabel(10f, 303f, "吃屎眩晕(Stun Duration)"),
+                new OpSlider(poopStun, new Vector2(10f, 266f), 300),
+                #endregion
 
-                // 4. 音量调节 
-                new OpFloatSlider(volume, new Vector2(10f, 180f), 220, 2),
-                new OpLabel(240f, 181f, "音效音量"),
+                // 左列 4：喷气消耗饱食度
+                new OpCheckBox(isConsumeFood, 10f, 226f),
+                new OpLabel(45f, 227f, "喷气消耗饱食度(Food Cost)"),
 
-                // 6. 喷气音效
-                new OpResourceSelector(accelerateSound, new Vector2(340f, 175f), 180),
-                new OpLabel(340f, 200f, "喷气音效"),
+                // 左列 5：喷气颜色
+                new OpLabel(10f, 200f, "喷气颜色(Boost Color)"),
+                new OpColorPicker(accelerateColor, new Vector2(10f, 50f)),
 
-
+                // 右列 2：喷气音效（同样是下拉框，下方到面板底部全部留空）
+                new OpLabel(340f, 300f, "喷气音效(Boost Sound)"),
+                new OpResourceSelector(accelerateSound, new Vector2(340f, 263f), 200),
             };
+
             UIelement[] effElements = new UIelement[]
             {
-                new OpLabel(new Vector2(10f, 570f), new Vector2(400f, 30f), "喷气效果自定义(Beta)", bigText: true),
+                new OpLabel(new Vector2(10f, 570f), new Vector2(560f, 30f), "喷气效果(Jet Effect)", bigText: true),
 
-                new OpResourceSelector(effect, new Vector2(10f, 510f), 220),
-                new OpLabel(240f, 511f, "特效种类"),
+                new OpLabel(10f, 505f, "特效种类(Effect Type)"),
+                new OpResourceSelector(effect, new Vector2(10f, 468f), 240),
 
-                new OpCheckBox(isRainbow, 10f, 440f),
-                new OpLabel(45f, 441f, "彩虹屁"),
+                new OpCheckBox(isRainbow, 10f, 410f),
+                new OpLabel(45f, 411f, "彩虹屁(Rainbow)"),
             };
+
             mainTab.AddItems(uiElements);
             effectTap.AddItems(effElements);
         }

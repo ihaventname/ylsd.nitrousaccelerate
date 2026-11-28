@@ -1,4 +1,5 @@
-﻿using BepInEx;
+using BepInEx;
+using BepInEx.Logging;
 using ImprovedInput;
 using SlugBase.Features;
 using System;
@@ -16,10 +17,27 @@ namespace NitrousAccelerate
     {
         private const string MOD_ID = "nitrousaccelerate";
         private const string MOD_NAME = "Nitrous Accelerate";
-        private const string MOD_VERSION = "1.1.0";
+        private const string MOD_VERSION = "1.2.0";
 
         NitrousAccelerateOptions options;
         public static PlayerKeybind actKey;
+
+        #region 拉屎功能：日志属性（保证永不为 null，避免 NRE 把生成流程打断）
+        private static ManualLogSource manualLogSource;
+
+        public static ManualLogSource ManualLogSource
+        {
+            get
+            {
+                if (manualLogSource == null)
+                {
+                    manualLogSource = BepInEx.Logging.Logger.CreateLogSource(MOD_NAME);
+                }
+                return manualLogSource;
+            }
+            internal set { manualLogSource = value; }
+        }
+        #endregion
 
         // 用于记录每个玩家的冷却时间 (ConditionalWeakTable 不会造成内存泄漏)
         private static readonly ConditionalWeakTable<Player, StrongBox<int>> cooldowns = new ConditionalWeakTable<Player, StrongBox<int>>();
@@ -40,6 +58,9 @@ namespace NitrousAccelerate
             On.RainWorld.OnModsInit += Extras.WrapInit(LoadResources);
             On.RainWorld.OnModsInit += Options;
             On.Player.Update += Accelerate;
+            #region 拉屎功能：注册钩子
+            PoopHooks.Enable();
+            #endregion
         }
 
         private void Awake()
@@ -47,6 +68,11 @@ namespace NitrousAccelerate
             sound1 = new SoundID(soundid1, true);
             sound2 = new SoundID(soundid2, true);
             sound3 = new SoundID(soundid3, true);
+
+            #region 拉屎功能：接上 BepInEx 日志并注册吃屎音效 ou
+            ManualLogSource = Logger;
+            PoopAssets.InitSound();
+            #endregion
         }
 
         private void OnDestroy()
@@ -54,12 +80,21 @@ namespace NitrousAccelerate
             On.RainWorld.OnModsInit -= Extras.WrapInit(LoadResources);
             On.RainWorld.OnModsInit -= Options;
             On.Player.Update -= Accelerate;
+
+            #region 拉屎功能：注销钩子
+            PoopHooks.Disable();
+            #endregion
         }
 
         // Load any resources, such as sprites or sounds
         private void LoadResources(RainWorld rainWorld)
         {
             actKey = PlayerKeybind.Register("nitrous_boost", MOD_NAME, "氮气加速", KeyCode.C, KeyCode.JoystickButton3);
+
+            #region 拉屎功能：注册屎的物体类型与贴图
+            AbstractPoop.PoopType.ToString();
+            PoopAssets.LoadTexture();
+            #endregion
         }
 
         private void Options(On.RainWorld.orig_OnModsInit orig, RainWorld self)
@@ -127,7 +162,16 @@ namespace NitrousAccelerate
                 // 4. 概率掉落石头
                 if (UnityEngine.Random.value <= NitrousAccelerateOptions.Instence.rockChance.Value)
                 {
-                    SpawnSurprise(self);
+                    #region 拉屎功能：异常兜底，别让生成失败静默打断
+                    try
+                    {
+                        SpawnSurprise(self);
+                    }
+                    catch (Exception e)
+                    {
+                        ManualLogSource.LogError("生成惊喜时异常: " + e);
+                    }
+                    #endregion
                 }
             }
         }
@@ -168,6 +212,10 @@ namespace NitrousAccelerate
             // 放入房间并实体化
             room.abstractRoom.AddEntity(surpriseAbstract);
             surpriseAbstract.RealizeInRoom();
+
+            #region 拉屎功能：生成日志
+            ManualLogSource.LogInfo("生成惊喜: " + surpriseAbstract.type + " id=" + surpriseAbstract.ID);
+            #endregion
         }
 
 
